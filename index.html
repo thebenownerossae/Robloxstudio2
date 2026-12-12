@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YouTube Livestream Web Studio</title>
+<style>
+:root{--bg:#0e0f12;--card:#17191f;--line:#2a2d36;--txt:#e8eaf0;--mut:#8b90a0;--acc:#ff3d3d;--ok:#2ecc71;--warn:#f1c40f;--info:#4aa3ff}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+h1{font-size:18px;margin:0}
+main{max-width:980px;margin:0 auto;padding:14px;display:grid;gap:14px;grid-template-columns:1fr}
+@media(min-width:840px){main{grid-template-columns:1fr 1fr}.wide{grid-column:1/-1}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+h2{font-size:15px;margin:0 0 10px}
+input,textarea,select{width:100%;background:#0c0d10;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:9px 10px;font:inherit}
+input[type=checkbox]{width:auto}
+input[type=file]{padding:7px}
+textarea{min-height:70px;resize:vertical}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.tog{display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--txt)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#262a33;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:9px 14px;font:inherit;cursor:pointer}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+a{color:var(--info)}
+.badge{display:inline-block;font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:#20232b}
+.b-ok{color:var(--ok);border-color:var(--ok)}
+.b-warn{color:var(--warn);border-color:var(--warn)}
+.b-info{color:var(--info);border-color:var(--info)}
+.banner{border-radius:10px;padding:10px 14px;background:#3a2a10;border:1px solid var(--warn);color:#ffe9a8}
+.banner.live{background:#10291b;border-color:var(--ok);color:#c9f7da}
+code,pre,#log{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+pre{background:#0c0d10;border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+#log{max-height:280px;overflow:auto;background:#0c0d10;border-radius:8px;padding:8px;border:1px solid var(--line)}
+#log div{margin:2px 0;word-break:break-word}
+.ok{color:var(--ok)}.er{color:#ff6b6b}.mut{color:var(--mut)}
+video{width:100%;border-radius:8px;background:#000;margin-top:8px}
+.muted-small{font-size:12.5px;color:var(--mut)}
+details{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}
+summary{cursor:pointer;color:var(--mut)}
+</style>
+</head>
+<body>
+<header><h1>▶ YouTube Livestream Web Studio</h1><span id="mode" class="badge"></span></header>
+<main>
+<div id="banner" class="banner wide"></div>
+
+<section class="card">
+<h2>1 · Google Sign-In</h2>
+<label>Web OAuth Client ID</label>
+<input id="cid" placeholder="123456-abc.apps.googleusercontent.com" autocomplete="off">
+<div class="row" style="margin-top:8px"><button id="save">Save ID</button><button class="p" id="signin">Sign in with Google</button><button id="signout">Sign out</button></div>
+<label>Authorized JavaScript origin (add to Google Cloud Console)</label>
+<div class="row"><code id="origin" style="flex:1;word-break:break-all"></code><button id="copyo">Copy</button></div>
+<p class="muted-small">Use the origin only, with no path (for GitHub Pages: https://username.github.io). Enable YouTube Data API v3, configure the consent screen, and add yourself as a Test user while the app is unverified.</p>
+</section>
+
+<section class="card">
+<h2>2 · Channel & Livestream Access</h2>
+<div id="chan" class="muted-small">Not connected</div>
+<p>Consent: <span id="consent" class="badge">Not granted</span></p>
+</section>
+
+<section class="card">
+<h2>3 · Video Source</h2>
+<input id="vf" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov">
+<div id="vinfo" class="muted-small">No video selected.</div>
+<video id="vp" controls playsinline></video>
+<div class="row" style="margin-top:8px"><button id="grab">Use current frame as thumbnail</button></div>
+<label>Or upload a custom thumbnail (JPG/PNG, under 2 MB)</label>
+<input id="tf" type="file" accept="image/jpeg,image/png">
+<img id="tprev" hidden style="max-width:100%;border-radius:8px;margin-top:8px" alt="Thumbnail preview">
+<canvas id="cv" hidden></canvas>
+</section>
+
+<section class="card">
+<h2>4 · Metadata & Visibility</h2>
+<label>Title</label><input id="title" maxlength="100">
+<label>Description</label><textarea id="desc"></textarea>
+<label>Visibility</label>
+<select id="vis"><option value="public">Public</option><option value="unlisted">Unlisted</option><option value="private">Private</option></select>
+<label class="tog"><input type="checkbox" id="schOn"> Schedule start time</label>
+<input id="sched" type="datetime-local" hidden>
+<details>
+<summary>More options</summary>
+<label class="tog"><input type="checkbox" id="loop"> 24/7 loop (ffmpeg -stream_loop -1, local only)</label>
+<label>Stream latency</label>
+<select id="lat"><option value="normal">Normal</option><option value="low">Low</option><option value="ultraLow">Ultra low</option></select>
+<label>Tags (comma separated)</label><input id="tags">
+<label>Category</label>
+<select id="cat">
+<option value="22">People & Blogs</option><option value="20">Gaming</option><option value="24">Entertainment</option>
+<option value="27">Education</option><option value="28">Science & Technology</option><option value="10">Music</option>
+</select>
+<label class="tog"><input type="checkbox" id="kids"> Made for kids</label>
+</details>
+<div class="row" style="margin-top:12px"><button class="p" id="go">Create broadcast & stream key</button></div>
+<div class="row" style="margin-top:8px"><button id="t-testing" disabled>Testing</button><button id="t-live" disabled>Go live</button><button id="t-complete" disabled>End stream</button></div>
+<p id="bstat" class="muted-small"></p>
+</section>
+
+<section class="card wide">
+<h2>5 · Relay Helper</h2>
+<p class="muted-small">A browser tab cannot open a raw TCP RTMP connection to YouTube, so the video must be sent by a native tool such as FFmpeg or OBS. Run the command below on your computer, from the folder that contains your video. The API creates the broadcast and stream key; the encoder pushes the bytes.</p>
+<label>RTMP URL</label>
+<div class="row"><code id="rtmp" style="flex:1;word-break:break-all">rtmp://a.rtmp.youtube.com/live2</code><button id="copyr">Copy</button></div>
+<label>Stream key</label>
+<div class="row"><input id="key" type="password" style="flex:1" placeholder="Created after you press Create broadcast"><button id="showk">Show</button><button id="copyk">Copy</button></div>
+<div class="row" style="margin-top:8px"><span id="sstat" class="badge">Ingest: not created</span><a id="watch" href="#" target="_blank" hidden>Watch page</a><a id="studio" href="#" target="_blank" hidden>Studio</a></div>
+<label>ffmpeg command</label>
+<pre id="cmd"></pre>
+<div class="row"><button id="copyc">Copy command</button><button id="dlsh">Download .sh</button><button id="dlbat">Download .bat</button></div>
+<p class="muted-small">The command and scripts contain your stream key. Don't share or commit them.</p>
+</section>
+
+<section class="card wide">
+<div class="row" style="justify-content:space-between"><h2>API activity log</h2><button id="clr">Clear</button></div>
+<div id="log"></div>
+</section>
+</main>
+<canvas id="cvs" hidden></canvas>
+
+<script>
+const $=i=>document.getElementById(i);
+const CFG='yt_studio_client_id', API='https://www.googleapis.com/youtube/v3';
+const SCOPES='https://www.googleapis.com/auth/youtube https://www.googleapis.com/auth/youtube.force-ssl';
+let token=null,tc=null,expT=null;
+const S={file:null,fname:'video.mp4',thumb:null,stream:null,bcast:null,key:'',ingest:'rtmp://a.rtmp.youtube.com/live2',poll:null,cmd:'',channel:null};
+
+function log(m,c=''){const d=document.createElement('div');d.className=c;d.textContent=new Date().toLocaleTimeString()+'  '+m;$('log').prepend(d);}
+function copy(t,what){navigator.clipboard.writeText(t).then(()=>log('Copied '+what,'ok'),()=>log('Clipboard blocked: select and copy manually','er'));}
+function fmt(s){s=Math.round(s||0);return [Math.floor(s/3600),Math.floor(s%3600/60),s%60].map(n=>String(n).padStart(2,'0')).join(':');}
+function safe(n){return n.replace(/[^\w .-]/g,'_');}
+function dl(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download=name;a.click();log('Downloaded '+name+' (contains your stream key)','mut');}
+
+function hint(status,reason){
+  if(status===401)return 'Token expired or revoked: sign in again.';
+  if(reason==='accessNotConfigured')return 'Enable YouTube Data API v3 in Google Cloud Console.';
+  if(reason==='liveStreamingNotEnabled'||reason==='insufficientLiveStreamingPermissions')return 'Enable live streaming on your channel at youtube.com/features (can take up to 24h).';
+  if(reason==='quotaExceeded')return 'Daily API quota used up; retry later.';
+  if(reason==='invalidTransition'||reason==='redundantTransition')return 'Transitions must go testing, then live, then complete, and the stream must be active first.';
+  if(status===403)return 'Check the consent screen scopes and the Test users list.';
+  return '';
+}
+
+async function api(label,method,url,body,mock,quiet){
+  if(!token){if(!quiet)log('[SIMULATED] '+label,'mut');return mock;}
+  const r=await fetch(url,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const e=j.error||{};const rs=e.errors?.[0]?.reason||'';log('✗ '+label+' HTTP '+r.status+': '+(e.message||r.statusText)+'. '+hint(r.status,rs),'er');throw new Error(e.message||r.statusText);}
+  if(!quiet)log('✓ '+label+' HTTP '+r.status,'ok');
+  return j;
+}
+
+function setMode(){
+  const live=!!token;
+  $('mode').textContent=live?'LIVE TOKEN':'PREVIEW / TEST MODE';
+  $('mode').className='badge '+(live?'b-ok':'b-warn');
+  $('banner').className='banner'+(live?' live':'');
+  $('banner').textContent=live?'Signed in with a live token. API calls hit the real YouTube Data API.':'Preview / Test Mode: no live token, so broadcast and stream-key calls are SIMULATED. Sign in to create real broadcasts.';
+}
+
+function loadGIS(){
+  if(window.google?.accounts)return Promise.resolve();
+  return new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=res;s.onerror=()=>rej(new Error('Could not load accounts.google.com (network or ad-blocker?)'));document.head.appendChild(s);});
+}
+
+async function signIn(){
+  const cid=localStorage.getItem(CFG);
+  if(!cid)return log('Save your Web OAuth Client ID first.','er');
+  if(location.protocol==='file:')return log('Serve the page over https:// or localhost; Google rejects file:// origins.','er');
+  try{await loadGIS();}catch(e){return log(e.message,'er');}
+  tc=google.accounts.oauth2.initTokenClient({client_id:cid,scope:SCOPES,callback:async r=>{
+    if(r.error)return log('Sign-in failed: '+(r.error_description||r.error),'er');
+    token=r.access_token;
+    clearTimeout(expT);
+    expT=setTimeout(()=>{token=null;setMode();log('Token expired; sign in again.','er');},(r.expires_in-60)*1000);
+    log('Signed in. Token received.','ok');
+    setMode();
+    await loadChannel();
+  }});
+  tc.requestAccessToken({prompt:'consent'});
+}
+
+function signOut(){
+  if(token&&window.google?.accounts)google.accounts.oauth2.revoke(token,()=>{});
+  token=null;setMode();
+  $('chan').textContent='Not connected';
+  $('consent').textContent='Not granted';$('consent').className='badge';
+  log('Signed out and token revoked.');
+}
+
+async function loadChannel(){
+  try{
+    const j=await api('channels.list','GET',API+'/channels?part=snippet,statistics&mine=true',null,{items:[{id:'UC-PREVIEW',snippet:{title:'Preview Channel'},statistics:{subscriberCount:'0'}}]});
+    const c=j.items?.[0];
+    if(!c){$('chan').textContent='No YouTube channel on this Google account.';return;}
+    S.channel=c;
+    $('chan').textContent=c.snippet.title+' · '+c.id+' · '+Number(c.statistics?.subscriberCount||0).toLocaleString()+' subscribers';
+    $('consent').textContent=token?'Granted: youtube + force-ssl':'Preview (not granted)';
+    $('consent').className='badge '+(token?'b-ok':'b-warn');
+  }catch(e){$('chan').textContent='Could not load channel: '+e.message;}
+}
+
+function setThumb(b,name){
+  if(b.size>2*1048576)return log('Thumbnail must be under 2 MB.','er');
+  S.thumb=b;const p=$('tprev');p.src=URL.createObjectURL(b);p.hidden=false;
+  log('Thumbnail ready: '+name,'ok');
+}
+async function uploadThumb(id){
+  if(!token)return log('[SIMULATED] thumbnails.set','mut');
+  const r=await fetch('https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId='+id+'&uploadType=media',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':S.thumb.type||'image/jpeg'},body:S.thumb});
+  log(r.ok?'✓ thumbnails.set HTTP '+r.status:'✗ thumbnails.set HTTP '+r.status+': retry after the broadcast is ready.',r.ok?'ok':'er');
+}
+
+function refreshCmd(){
+  const k=S.key||'YOUR_STREAM_KEY';
+  const loop=$('loop').checked;
+  S.cmd='ffmpeg -re '+(loop?'-stream_loop -1 ':'')+'-i "'+S.fname+'" -c:v libx264 -preset veryfast -b:v 4500k -maxrate 4500k -bufsize 9000k -pix_fmt yuv420p -g 60 -c:a aac -b:a 128k -ar 44100 -f flv "'+S.ingest+'/'+k+'"';
+  $('cmd').textContent=S.cmd;
+}
+
+async function create(){
+  if(!S.file)log('No video picked: the broadcast will be created, but ffmpeg needs your file.','mut');
+  if($('schOn').checked&&!$('sched').value)return log('Pick a scheduled start time.','er');
+  const title=$('title').value.trim()||'Untitled livestream';
+  const sched=$('schOn').checked?$('sched').value:'';
+  const tags=$('tags').value.split(',').map(s=>s.trim()).filter(Boolean);
+  $('go').disabled=true;
+  try{
+    const s=await api('liveStreams.insert','POST',API+'/liveStreams?part=snippet,cdn,contentDetails',
+      {snippet:{title:title+' (ingest)'},cdn:{ingestionType:'rtmp',resolution:'variable',frameRate:'variable'},contentDetails:{isReusable:false}},
+      {id:'preview-stream',cdn:{ingestionInfo:{ingestionAddress:S.ingest,streamName:'preview-'+Math.random().toString(36).slice(2,10)}}});
+    const b=await api('liveBroadcasts.insert','POST',API+'/liveBroadcasts?part=snippet,status,contentDetails',
+      {snippet:{title,description:$('desc').value,...(sched?{scheduledStartTime:new Date(sched).toISOString()}:{})},
+       status:{privacyStatus:$('vis').value,selfDeclaredMadeForKids:$('kids').checked},
+       contentDetails:{enableAutoStart:false,enableDvr:true,enableEmbed:true,latencyPreference:$('lat').value}},
+      {id:'preview-bcast'});
+    await api('liveBroadcasts.bind','POST',API+'/liveBroadcasts/bind?id='+b.id+'&streamId='+s.id+'&part=id,contentDetails',null,{id:b.id});
+    await api('videos.update','PUT',API+'/videos?part=snippet',
+      {id:b.id,snippet:{title,description:$('desc').value,categoryId:$('cat').value,tags}},{},true)
+      .catch(()=>log('Tags/category skipped: video record not ready yet. Retry later.','mut'));
+    if(S.thumb)await uploadThumb(b.id);
+    S.stream=s;S.bcast=b;
+    S.key=s.cdn.ingestionInfo.streamName;S.ingest=s.cdn.ingestionInfo.ingestionAddress;
+    $('rtmp').textContent=S.ingest;$('key').value=S.key;
+    $('watch').href='https://www.youtube.com/watch?v='+b.id;
+    $('studio').href='https://studio.youtube.com/video/'+b.id+'/livestreaming';
+    $('watch').hidden=$('studio').hidden=false;
+    ['t-testing','t-live','t-complete'].forEach(i=>$(i).disabled=false);
+    refreshCmd();
+    $('bstat').textContent='Broadcast '+b.id+' · '+$('vis').value+(sched?' · scheduled '+new Date(sched).toLocaleString():'');
+    startPoll();
+  }catch(e){log('Stopped: '+e.message,'er');}
+  finally{$('go').disabled=false;}
+}
+
+async function transition(s){
+  if(!S.bcast)return;
+  try{
+    await api('liveBroadcasts.transition → '+s,'POST',API+'/liveBroadcasts/transition?broadcastStatus='+s+'&id='+S.bcast.id+'&part=id,status',null,{id:S.bcast.id,status:{lifeCycleStatus:s}});
+    $('bstat').textContent='Broadcast → '+s;
+    if(s==='complete')clearInterval(S.poll);
+  }catch{}
+}
+
+function startPoll(){clearInterval(S.poll);S.poll=setInterval(poll,6000);poll();}
+async function poll(){
+  if(!S.stream)return;
+  try{
+    const j=await api('liveStreams.list','GET',API+'/liveStreams?part=status&id='+S.stream.id,null,{items:[{status:{streamStatus:'inactive',healthStatus:{status:'noData'}}}]},true);
+    const st=j.items?.[0]?.status||{};
+    const h=st.healthStatus?.status||'n/a';
+    $('sstat').textContent='Ingest: '+(st.streamStatus||'unknown')+' · Health: '+h;
+    $('sstat').className='badge '+(st.streamStatus==='active'?'b-ok':st.streamStatus==='ready'?'b-info':'b-warn');
+  }catch{}
+}
+
+$('vf').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  S.file=f;S.fname=safe(f.name);
+  const v=$('vp');v.src=URL.createObjectURL(f);
+  v.onloadedmetadata=()=>{
+    $('vinfo').textContent=f.name+' · '+fmt(v.duration)+' · '+v.videoWidth+'×'+v.videoHeight+' · '+(f.size/1048576).toFixed(1)+' MB';
+    if(!$('title').value)$('title').value=f.name.replace(/\.[^.]+$/,'');
+    refreshCmd();
+  };
+  v.onerror=()=>log('This browser cannot decode the file. Try H.264 MP4 (some .mov files won\'t preview).','er');
+};
+$('grab').onclick=()=>{
+  const v=$('vp');if(!v.videoWidth)return log('Load a video first, then pause on the frame you want.','er');
+  const c=$('cv');c.width=1280;c.height=Math.round(1280*v.videoHeight/v.videoWidth);
+  c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+  c.toBlob(b=>setThumb(b,'video frame'),'image/jpeg',0.92);
+};
+$('tf').onchange=e=>{const f=e.target.files[0];if(f)setThumb(f,f.name);};
+$('schOn').onchange=()=>{$('sched').hidden=!$('schOn').checked;};
+$('loop').onchange=refreshCmd;
+$('vis').onchange=()=>{};
+$('go').onclick=create;
+['t-testing','t-live','t-complete'].forEach(i=>$(i).onclick=()=>transition(i.slice(2)));
+$('save').onclick=()=>{
+  const v=$('cid').value.trim();
+  if(!v.endsWith('.apps.googleusercontent.com'))return log('Client ID should end with .apps.googleusercontent.com','er');
+  localStorage.setItem(CFG,v);log('Client ID saved in this browser.','ok');
+};
+$('signin').onclick=signIn;
+$('signout').onclick=signOut;
+$('copyo').onclick=()=>copy(location.origin,'origin');
+$('copyr').onclick=()=>copy(S.ingest,'RTMP URL');
+$('copyk').onclick=()=>copy($('key').value,'stream key');
+$('copyc').onclick=()=>copy(S.cmd,'ffmpeg command');
+$('showk').onclick=()=>{const k=$('key');k.type=k.type==='password'?'text':'password';$('showk').textContent=k.type==='password'?'Show':'Hide';};
+$('dlsh').onclick=()=>dl('stream.sh','#!/usr/bin/env bash\nset -e\n'+S.cmd+'\n');
+$('dlbat').onclick=()=>dl('stream.bat','@echo off\r\n'+S.cmd+'\r\npause\r\n');
+$('clr').onclick=()=>{$('log').innerHTML='';};
+
+$('cid').value=localStorage.getItem(CFG)||'';
+$('origin').textContent=location.origin;
+if(location.origin==='null')log('Origin is "null" (file://). Host the page on https or localhost before adding it to Google Cloud.','er');
+refreshCmd();setMode();
+</script>
+</body>
+</html>
